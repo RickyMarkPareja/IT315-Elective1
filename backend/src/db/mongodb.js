@@ -22,7 +22,7 @@ export async function checkMongoDb() {
   try {
     if (!client) {
       configureDns();
-      client = new MongoClient(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 2000 });
+      client = new MongoClient(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 15000 });
       await client.connect();
       database = client.db(process.env.MONGODB_DB);
     }

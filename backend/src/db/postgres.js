@@ -11,7 +11,7 @@ export async function checkPostgres() {
       client = new Client({
         connectionString: process.env.DATABASE_URL,
         ssl: { rejectUnauthorized: false },
-        connectionTimeoutMillis: 2000,
+        connectionTimeoutMillis: 15000,
       });
       await client.connect();
     }
