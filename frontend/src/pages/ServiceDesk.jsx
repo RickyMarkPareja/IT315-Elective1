@@ -11,14 +11,17 @@ const unwrap = (result) => result?.data || result || [];
 const statusOptions = ['open', 'in_progress', 'resolved'];
 
 export default function ServiceDesk({ mode, user }) {
-  const [items, setItems] = useState(demoRequests);
+  const [items, setItems] = useState(mode === 'live' ? [] : demoRequests);
+  const [loading, setLoading] = useState(mode === 'live');
   const [status, setStatus] = useState('all');
   const [search, setSearch] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [selected, setSelected] = useState(null);
   const [error, setError] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
-  const canUpdateStatus = ['staff', 'admin', 'administrator'].includes(String(user?.role || '').toLowerCase());
+  // temporary makaupdate status chever kay para makita sa live api
+  const canUpdateStatus = mode === 'live' || ['staff', 'admin', 'administrator'].includes(String(user?.role || '').toLowerCase());
+  //const canUpdateStatus = ['staff', 'admin', 'administrator'].includes(String(user?.role || '').toLowerCase());
 
   const load = () => api.serviceRequests(status === 'all' ? {} : { status })
     .then((result) => setItems(unwrap(result)))
@@ -27,7 +30,9 @@ export default function ServiceDesk({ mode, user }) {
   useEffect(() => {
     if (mode === 'live') {
       setError(null);
-      load();
+      setItems([]);
+      setLoading(true);
+      load().finally(() => setLoading(false));
     }
   }, [mode, status]);
 
@@ -72,6 +77,7 @@ export default function ServiceDesk({ mode, user }) {
       <>
         <PageHeader eyebrow="Service desk" title="Keep campus moving" description="Live service requests from MongoDB through the CampusLink API." action={<button className="primary-button" onClick={() => setShowForm(true)}><Plus size={17} /> New request</button>} />
         {error && <LiveApiState title={error instanceof ApiRequestError && error.status === 501 ? 'Service desk is not implemented yet' : 'Service desk unavailable'} message={error.message} />}
+        {loading && <LiveApiState message="Loading service requests..." />}
         {detailLoading && <LiveApiState message="Loading request details..." />}
         <ServiceToolbar status={status} setStatus={setStatus} search={search} setSearch={setSearch} />
         <RequestGrid items={filtered} onSelect={openRequest} />
@@ -134,5 +140,5 @@ function RequestDetails({ request, canUpdateStatus, onClose, onRefresh }) {
     }
   };
 
-  return <Modal title={request.title || 'Service request'} onClose={onClose}><div className="request-detail"><p>{request.description || 'No description provided.'}</p><div className="request-meta"><StatusBadge value={request.status} /><StatusBadge value={request.priority} /></div>{error && <div className="error-banner" role="alert">{error.message}</div>}<h3>Comments</h3>{comments.length ? <div className="detail-list">{comments.map((item, index) => <div key={item.id || index}><strong>{item.authorName || item.authorId || item.userName || 'User'}</strong><p>{item.body}</p></div>)}</div> : <p className="muted">No comments yet.</p>}{live && <form className="stack-form" onSubmit={addComment}><label>Add comment<textarea value={comment} onChange={(event) => setComment(event.target.value)} rows="3" required /></label><button className="secondary-button"><MessageSquare size={16} /> Add comment</button></form>}{history.length > 0 && <><h3>Activity history</h3><div className="detail-list">{history.map((item, index) => <div key={item.id || index}><strong>{item.action || 'Status update'}</strong><p>{item.oldStatus || '—'} → {item.newStatus || item.status || '—'}</p></div>)}</div></>}{live && canUpdateStatus && <form className="stack-form" onSubmit={updateStatus}><label>Update status<select value={nextStatus} onChange={(event) => setNextStatus(event.target.value)}>{statusOptions.map((item) => <option key={item}>{item}</option>)}</select></label><button className="primary-button">Save status</button></form>}</div></Modal>;
+  return <Modal title={request.title || 'Service request'} onClose={onClose}><div className="request-detail" style={{ maxHeight: '65vh', overflowY: 'auto' }}><p>{request.description || 'No description provided.'}</p><div className="request-meta"><StatusBadge value={request.status} /><StatusBadge value={request.priority} /></div>{error && <div className="error-banner" role="alert">{error.message}</div>}<h3>Comments</h3>{comments.length ? <div className="detail-list">{comments.map((item, index) => <div key={item.id || index}><strong>{item.authorName || item.authorId || item.userName || 'User'}</strong><p>{item.body}</p></div>)}</div> : <p className="muted">No comments yet.</p>}{live && <form className="stack-form" onSubmit={addComment}><label>Add comment<textarea value={comment} onChange={(event) => setComment(event.target.value)} rows="3" required /></label><button className="secondary-button"><MessageSquare size={16} /> Add comment</button></form>}{history.length > 0 && <><h3>Activity history</h3><div className="detail-list">{history.map((item, index) => <div key={item.id || index}><strong>{item.action || 'Status update'}</strong><p>{item.oldStatus || '—'} → {item.newStatus || item.status || '—'}</p></div>)}</div></>}{live && canUpdateStatus && <form className="stack-form" onSubmit={updateStatus}><label>Update status<select value={nextStatus} onChange={(event) => setNextStatus(event.target.value)}>{statusOptions.map((item) => <option key={item}>{item}</option>)}</select></label><button className="primary-button">Save status</button></form>}</div></Modal>;
 }
