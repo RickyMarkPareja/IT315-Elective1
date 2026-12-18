@@ -1,3 +1,63 @@
+
+import express from 'express';
+import { checkMongoDb } from './db/mongodb.js';
+import { checkPostgres } from './db/postgres.js';
+import { databaseRouteNotImplemented } from './middleware/notImplemented.js';
+import { facilityRoutes } from './features/facilities.js';
+import { reservationRoutes } from './features/reservations.js';
+import { serviceDeskRoutes } from './features/serviceDesk.js';
+
+function registerPlaceholderRoutes(router) {
+  router.post('/auth/login', databaseRouteNotImplemented);
+  router.get('/auth/me', databaseRouteNotImplemented);
+
+  router.get('/analytics/summary', databaseRouteNotImplemented);
+  router.get('/analytics/export', databaseRouteNotImplemented);
+
+  router.get('/integration/events', databaseRouteNotImplemented);
+  router.get('/integration/status', databaseRouteNotImplemented);
+  router.post('/integration/process-pending', databaseRouteNotImplemented);
+}
+
+export function registerRoutes(app) {
+  const router = express.Router();
+
+  router.get('/health', async (req, res) => {
+    const [postgresql, mongodb] = await Promise.all([checkPostgres(), checkMongoDb()]);
+    const healthy = [postgresql, mongodb].every(({ status }) => status !== 'UNAVAILABLE');
+    const response = {
+      data: {
+        status: healthy ? 'ok' : 'degraded',
+        databases: {
+          postgresql: postgresql.status,
+          mongodb: mongodb.status,
+        },
+        integration: 'NOT_CONFIGURED',
+      },
+      meta: {},
+    };
+
+    if (!healthy) return res.status(503).json({
+      ...response,
+      error: {
+        code: 'DATABASE_UNAVAILABLE',
+        message: 'One or more configured databases could not be reached.',
+      },
+    });
+
+    return res.json(response);
+  });
+
+  facilityRoutes(router);      // PostgreSQL
+  reservationRoutes(router);   // PostgreSQL
+  serviceDeskRoutes(router);   // MongoDB
+  registerPlaceholderRoutes(router); // not implemented yet
+  app.use('/api', router);
+}
+
+
+/* DEFAULT FILE, keep lang sa naku kay eme man
+
 import express from 'express';
 import { checkMongoDb } from './db/mongodb.js';
 import { checkPostgres } from './db/postgres.js';
@@ -63,3 +123,5 @@ export function registerRoutes(app) {
   registerPlaceholderRoutes(router);
   app.use('/api', router);
 }
+
+*/
